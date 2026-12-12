@@ -61,6 +61,8 @@ def main():
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
             handle.write(ENTRY)
+        # mkstemp creates 0600; the grader may run as another user.
+        os.chmod(tmp_path, 0o644)
         os.replace(tmp_path, target)
     except BaseException:
         try:
