@@ -18,7 +18,7 @@ ENTRY = (
 
 
 def validate(text):
-    """One plain-text line, 1-199 characters, no surrounding whitespace."""
+    """One plain-text ASCII line, 1-199 chars, no surrounding whitespace."""
     if not isinstance(text, str):
         return False
     if not 1 <= len(text) <= 199:
@@ -26,6 +26,8 @@ def validate(text):
     if text != text.strip():
         return False
     if "\n" in text or "\r" in text:
+        return False
+    if not text.isascii():
         return False
     return bool(text.strip())
 
@@ -52,9 +54,20 @@ def main():
     if not validate(ENTRY):
         print("entry failed validation", file=sys.stderr)
         return 1
-    target = os.path.join(output_dir(), "entry.txt")
-    with open(target, "w", encoding="utf-8", newline="") as handle:
-        handle.write(ENTRY)
+    directory = output_dir()
+    target = os.path.join(directory, "entry.txt")
+    # Atomic write: a restart mid-write must not leave a truncated entry.
+    fd, tmp_path = tempfile.mkstemp(dir=directory, prefix=".entry-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
+            handle.write(ENTRY)
+        os.replace(tmp_path, target)
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
     print(ENTRY)
     return 0
 
